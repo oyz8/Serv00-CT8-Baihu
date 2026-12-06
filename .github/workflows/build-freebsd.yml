@@ -153,3 +153,21 @@ jobs:
           files: |
             upstream/baihu-freebsd-amd64.tar.gz
             upstream/baihu-freebsd-amd64.tar.gz.sha256
+
+  cleanup:
+    name: 清理旧运行记录
+    needs: [check, build]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: 清理旧的工作流运行记录
+        if: always()
+        uses: Mattraks/delete-workflow-runs@v2
+        with:
+          token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          delete_workflow_pattern: ${{ github.workflow }}
+          retain_days: 0
+          keep_minimum_runs: 1
