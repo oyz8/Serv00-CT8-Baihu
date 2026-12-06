@@ -29,7 +29,7 @@ bash <(curl -sL https://raw.githubusercontent.com/oyz8/Serv00-CT8-Baihu/main/ins
 
 免交互用环境变量选模式：`INSTALL_MODE=fresh|restore|restore_only|upgrade|uninstall`，版本用 `BAIHU_VERSION=vX.Y.Z`。
 
-脚本自动做完：下载白虎 FreeBSD 版到 `~/baihu` → 装 mise → 抓默认管理员密码 → 生成备份 Deploy Key → `devil binexec on` + 预留端口 + 建 proxy 站点（域名默认 `<用户名>.ct8.pl` / `<用户名>.serv00.net`，可用 `DOMAIN=` 改）→ 启动面板 + 装保活（crontab 每分钟检查，进程不在自动拉起）→ 健康检查 → 建「本机备份」任务（每天 04:00）。全新安装还会按免费版规格调好面板系统设置并生成通知 Token。
+脚本自动做完：下载白虎 FreeBSD 版到 `~/baihu` → 装 mise → 抓默认管理员密码 → 生成备份 Deploy Key → `devil binexec on` + 预留端口 + 建 proxy 站点（域名默认 `<用户名>.ct8.pl` / `<用户名>.serv00.net`，可用 `DOMAIN=` 改）→ 启动面板 + 装保活守护（`auto-keep.<用户名>` Node 站点，每 10 秒检查，进程不在自动拉起，不用 crontab）→ 健康检查 → 建「本机备份」任务（每天 04:00）。全新安装还会按免费版规格调好面板系统设置并生成通知 Token。
 
 ## 🔑 备份
 
