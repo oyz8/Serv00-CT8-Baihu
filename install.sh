@@ -187,6 +187,8 @@ setup_guardian() {
     cat > "$GUARD_DIR/guardian.json" <<EOF
 {"baihuDir": "$BAIHU_DIR", "checkIntervalSec": 10, "port": 3000}
 EOF
+    # 删掉主机自带的默认首页，否则打开守护地址根路径看到的是主机占位页而不是状态
+    rm -f "$GUARD_DIR/public/index.html"
     touch "$GUARD_DIR/tmp/restart.txt"
     devil www restart "$GUARD_DOMAIN" </dev/null >/dev/null 2>&1 || true
     GUARD_OK=1
