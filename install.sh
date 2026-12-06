@@ -1064,7 +1064,9 @@ fi
 [ -n "$BACKUP_REPO_SSH" ] && echo "  备份:     存到分支 $BACKUP_BRANCH"
 if [ "$GUARD_OK" = "1" ]; then
     echo "  守护:     http://$GUARD_DOMAIN （面板死了自动拉起，不用 crontab）"
-    echo "            建议再加一个外部监控每分钟访问一次这个地址，防止守护进程被主机休眠回收"
+    echo "            外部保活要访问的就是这个守护地址 http://$GUARD_DOMAIN"
+    echo "            （注意是 http 不是 https；建议在 Cronhub 等外部监控里加一条每分钟访问它的监控，"
+    echo "             防止守护进程被主机休眠回收；浏览器打开它能看到面板运行状态）"
 fi
 echo ""
 if [ -z "$BACKUP_REPO_SSH" ]; then
