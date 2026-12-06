@@ -1039,7 +1039,7 @@ print(json.dumps(p))
             log_info "通知 Token 已存在，不重复生成"
         elif curl -s -b "$CK" --max-time 15 -X POST "$PANEL_LOCAL/api/v1/settings/notify/notify_token/generate" \
             | python3 -c "import sys,json; assert json.load(sys.stdin).get('code')==200" 2>/dev/null; then
-            log_ok "通知 Token 已生成（在面板「消息推送」里配好渠道，备份完成就能收到通知）"
+            log_ok "通知 Token 已生成（在面板「消息推送」里配好渠道，备份失败时就能收到通知）"
         else
             log_warn "通知 Token 生成失败，不影响使用，可在面板「消息推送 > 脚本」里手动生成"
         fi
@@ -1066,7 +1066,7 @@ if [ "$GUARD_OK" = "1" ]; then
     echo "  守护:     http://$GUARD_DOMAIN （面板死了自动拉起，不用 crontab）"
     echo "            外部保活要访问的就是这个守护地址 http://$GUARD_DOMAIN"
     echo "            （注意是 http 不是 https；建议在 Cronhub 等外部监控里加一条每分钟访问它的监控，"
-    echo "             防止守护进程被主机休眠回收；浏览器打开它能看到面板运行状态）"
+    echo "             防止守护进程被主机休眠回收；想看面板状态访问 http://$GUARD_DOMAIN/ping）"
 fi
 echo ""
 if [ -z "$BACKUP_REPO_SSH" ]; then

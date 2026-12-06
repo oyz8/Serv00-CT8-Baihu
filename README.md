@@ -33,7 +33,7 @@ bash <(curl -sL https://raw.githubusercontent.com/oyz8/Serv00-CT8-Baihu/main/ins
 
 ## 🔑 备份
 
-备份走 GitHub Deploy Key（不用 `GH_TOKEN`、不用面板密码）：本机打包数据库+脚本+配置，git 推到你自己的备份仓库，保留最近 5 份（`KEEP_BACKUPS` 可改）。安装时问仓库（`owner/repo`，必须填，输 `s` 取消）和分支（回车=`main`，新名字自动新建；多台机共用一个仓库时每台用不同分支）。配置在 `~/.config/baihu-backup.env`（600）。
+备份走 GitHub Deploy Key（不用 `GH_TOKEN`、不用面板密码）：本机打包数据库+脚本+配置，git 推到你自己的备份仓库，保留最近 5 份（`KEEP_BACKUPS` 可改）。安装时先问要不要开备份，开的话再问仓库（`owner/repo`，输 `s` 取消）和分支（回车=`main`，新名字自动新建；多台机共用一个仓库时每台用不同分支）。配置在 `~/.config/baihu-backup.env`（600）。
 
 安装结束会打印公钥，加到备份仓库：
 
@@ -46,11 +46,11 @@ Key:   （粘贴脚本打印的公钥）
 
 没自动建成的「本机备份」任务自己建一个：命令 `bash backup.sh`，规则 `0 0 4 * * *`。
 
-**失败通知**：备份成功不通知、失败才通知，走面板「消息推送」（PushPlus、Telegram 等 16 种渠道，配好并启用即可，通知 Token 全新装时已自动生成；老安装没生成的，备份日志里会提示去生成）。`NOTIFY_MODE=off` 可关。
+**失败通知**：备份成功不通知、失败才通知，走面板「消息推送」（PushPlus、Telegram 等面板支持的渠道，配好并启用即可，通知 Token 全新装时已自动生成；老安装没生成的，备份日志里会提示去生成）。`NOTIFY_MODE=off` 可关。
 
 ## ♻️ 还原
 
-菜单选 2（或 `INSTALL_MODE=restore`）：先预检仓库可达且真有备份，再拉最新 `backup_*.zip` 还原（任务、脚本、设置全回来），还原后用原面板密码登录（忘了可用 `baihu resetpwd admin` 重置）。菜单 3 是不重装只还原数据。全新安装不还原旧备份。
+菜单选 2（或 `INSTALL_MODE=restore`）：先预检仓库可达且真有备份，再拉最新 `backup_*.zip` 还原（任务、脚本、设置全回来），还原后用原面板密码登录（忘了可在 `~/baihu` 目录跑 `./baihu resetpwd admin` 重置）。菜单 3 是不重装只还原数据。全新安装不还原旧备份。
 
 Deploy Key 每台机一把；想共用就把旧机的 `~/.ssh/baihu_backup_ed25519` 拷到新机同路径，脚本会复用。
 
@@ -67,9 +67,9 @@ devil www add <你的域名> proxy localhost <端口>
 bash ~/baihu/start.sh
 ```
 
-保活由守护进程负责（自动装在 `auto-keep.<用户名>.ct8.pl` 这个 Node 站点里，每 10 秒检查一次，不用 crontab）。守护站点没建成功时重跑安装命令选「升级」即可补装。
+保活由守护进程负责（自动装在 `auto-keep.<用户名>.ct8.pl` 这个 Node 站点里，serv00 是 `.serv00.net`，每 10 秒检查一次，不用 crontab）。守护站点没建成功时重跑安装命令选「升级」即可补装。
 
-**外部保活要访问的地址就是守护地址** `http://auto-keep.<用户名>.ct8.pl`（serv00 是 `.serv00.net`；注意是 http 不是 https）。在 [cron-job.org](https://cron-job.org) 等外部监控里加一条每分钟访问它的监控即可，防止守护进程被主机休眠回收；浏览器打开它能看到面板运行状态。
+**外部保活要访问的地址就是守护地址** `http://auto-keep.<用户名>.ct8.pl`（serv00 是 `.serv00.net`；注意是 http 不是 https）。在 [cron-job.org](https://cron-job.org) 等外部监控里加一条每分钟访问它的监控即可，防止守护进程被主机休眠回收；浏览器打开根路径是主机默认页，想看面板状态访问 `http://auto-keep.<用户名>.ct8.pl/ping`。
 
 ## 📁 目录
 
@@ -83,7 +83,7 @@ bash ~/baihu/start.sh
 
 ## ❗ 常见问题
 
-* **面板打不开**：看 `tail ~/baihu/logs/baihu.log`；进程不在守护进程 10 秒内会自动拉起，也可以手动跑 `bash ~/baihu/start.sh`。守护状态看 `http://auto-keep.<用户名>.ct8.pl`（serv00 是 `.serv00.net`）。
+* **面板打不开**：看 `tail ~/baihu/logs/baihu.log`；进程不在守护进程 10 秒内会自动拉起，也可以手动跑 `bash ~/baihu/start.sh`。守护状态看 `http://auto-keep.<用户名>.ct8.pl/ping`（serv00 是 `.serv00.net`）。
 * **日志提示没权限运行二进制**：`devil binexec on` 后退出 SSH 重新登录，再跑一次安装命令。
 * **备份推送失败**：多半公钥没加或没勾 Allow write access；手动跑 `bash ~/baihu/backup.sh` 看报错。改面板密码不影响备份。
 * **备份成功没收到通知**：正常，成功不通知。失败也没收到时看任务日志里的提示（没生成 Token / 没启用渠道）。
