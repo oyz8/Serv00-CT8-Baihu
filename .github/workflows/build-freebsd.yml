@@ -1,0 +1,155 @@
+name: 编译发行 FreeBSD 版白虎面板
+
+# 每天检查上游 engigu/baihu-panel 有没有新 Release；
+# 有新版（或手动触发）就编译 FreeBSD amd64 版并在本仓库发行，
+# 发行 tag 与上游版本号一致，install.sh 从本仓库 Release 下载。
+
+on:
+  schedule:
+    # UTC 18:30 = 北京时间次日 02:30
+    - cron: '30 18 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '指定上游版本（如 v1.7.0，留空 = 上游最新版）'
+        required: false
+        type: string
+      force:
+        description: '该版本已发行也强制重新编译'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: build-freebsd
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: 检查上游新版本
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      should_build: ${{ steps.check.outputs.should_build }}
+    steps:
+      - name: 检查上游最新版
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_VERSION:-}" ]; then
+            VERSION="$INPUT_VERSION"
+          else
+            VERSION="$(gh api repos/engigu/baihu-panel/releases/latest --jq .tag_name)"
+          fi
+          echo "目标版本: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ "${INPUT_FORCE:-false}" = "true" ]; then
+            echo "手动强制重新编译"
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if gh api "repos/${{ github.repository }}/releases/tags/$VERSION" >/dev/null 2>&1; then
+            echo "本仓库已有 $VERSION 的 Release，跳过编译"
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "本仓库还没有 $VERSION 的 Release，需要编译"
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: 编译并发行
+    needs: check
+    if: needs.check.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 检出上游 baihu-panel 源码
+        uses: actions/checkout@v4
+        with:
+          repository: engigu/baihu-panel
+          ref: ${{ needs.check.outputs.version }}
+          path: upstream
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: upstream/web/package-lock.json
+
+      - name: 安装 Go
+        uses: actions/setup-go@v5
+        with:
+          # 上游 go.mod 写的是 go 1.27.0，用 go-version-file 跟上游走，
+          # 写死旧版本（如 1.24）会因 toolchain 不够直接失败
+          go-version-file: upstream/go.mod
+          cache-dependency-path: upstream/go.sum
+
+      - name: 编译前端
+        working-directory: upstream
+        run: make build-web
+
+      - name: 生成 Swagger 文档
+        working-directory: upstream
+        run: make swag
+
+      - name: 准备静态资源
+        working-directory: upstream
+        run: |
+          rm -rf internal/static/dist
+          cp -r web/dist internal/static/dist
+
+      - name: 获取编译时间
+        id: build_time
+        run: echo "time=$(TZ='Asia/Shanghai' date '+%Y-%m-%d %H:%M:%S')" >> "$GITHUB_OUTPUT"
+
+      - name: 编译 FreeBSD 二进制
+        working-directory: upstream
+        run: |
+          VERSION="${{ needs.check.outputs.version }}"
+          BUILD_TIME="${{ steps.build_time.outputs.time }}"
+          LDFLAGS="-s -w -X 'github.com/engigu/baihu-panel/internal/constant.Version=${VERSION}' -X 'github.com/engigu/baihu-panel/internal/constant.BuildTime=${BUILD_TIME}'"
+
+          CGO_ENABLED=0 GOOS=freebsd GOARCH=amd64 go build -trimpath -buildvcs=false -mod=readonly -tags web -ldflags="${LDFLAGS}" -o baihu-freebsd-amd64 main.go
+
+          file baihu-freebsd-amd64
+          ls -lh baihu-freebsd-amd64
+
+      - name: 打包
+        working-directory: upstream
+        run: |
+          tar -czvf baihu-freebsd-amd64.tar.gz baihu-freebsd-amd64
+          sha256sum baihu-freebsd-amd64.tar.gz > baihu-freebsd-amd64.tar.gz.sha256
+          cat baihu-freebsd-amd64.tar.gz.sha256
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: baihu-freebsd-amd64
+          path: |
+            upstream/baihu-freebsd-amd64.tar.gz
+            upstream/baihu-freebsd-amd64.tar.gz.sha256
+
+      - name: 上传到 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.check.outputs.version }}
+          name: 白虎面板 FreeBSD 版 ${{ needs.check.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          body: |
+            白虎面板 FreeBSD amd64 版（供 serv00 / ct8 使用）
+
+            - 上游版本：[${{ needs.check.outputs.version }}](https://github.com/engigu/baihu-panel/releases/tag/${{ needs.check.outputs.version }})
+            - 构建时间：${{ steps.build_time.outputs.time }}（Asia/Shanghai）
+            - 安装：SSH 登录 serv00/ct8 后执行
+              `bash <(curl -sL https://raw.githubusercontent.com/oyz8/Serv00-CT8-Baihu/main/install.sh)`
+          files: |
+            upstream/baihu-freebsd-amd64.tar.gz
+            upstream/baihu-freebsd-amd64.tar.gz.sha256
